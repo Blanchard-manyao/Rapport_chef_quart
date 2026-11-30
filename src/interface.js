@@ -411,7 +411,7 @@ async function fermerSession() {
 // après sa fermeture et empêcher la saisie du mot de passe dans Electron.
 function confirmerFermetureSession(message) {
   const modal = document.createElement("div");
-  modal.className = "fenetre-modale";
+  modal.className = "fenetre-modale fenetre-confirmation-session";
   modal.innerHTML = `<section class="panneau"><h2>Fermer la session</h2><p>${echapperTexteHtml(message)}</p><div class="actions"><button type="button" class="confirmation-session">Se déconnecter</button><button type="button" class="secondaire annuler-session">Annuler</button></div></section>`;
   document.body.append(modal);
   modal.querySelector(".annuler-session").onclick = () => modal.remove();
@@ -692,9 +692,7 @@ function tableauRapports(rs, avecActions = false, actionsHistorique = false) {
     .map((r) => {
       const d = reglesMetier.calculerIndicateurs(r);
       const action = actionsHistorique
-        ? rapportModifiable(r)
-          ? `<button data-modifier="${echapperTexteHtml(r.id)}">Revoir / modifier</button>`
-          : `<button class="secondaire" data-ouvrir="${echapperTexteHtml(r.id)}">Voir</button>`
+        ? `<button class="secondaire" data-ouvrir="${echapperTexteHtml(r.id)}">Voir</button>${rapportModifiable(r) ? ` <button data-modifier="${echapperTexteHtml(r.id)}">Modifier</button>` : ""}`
         : `<button class="secondaire" data-ouvrir="${echapperTexteHtml(r.id)}">Voir</button> <button data-synthese="${echapperTexteHtml(r.id)}">Synthèse</button>`;
       return `<tr class="ligne-rapport" data-identifiant="${echapperTexteHtml(r.id)}"><td>${formaterDate(r.date)}</td><td>${echapperTexteHtml(r.quart)}</td><td>${echapperTexteHtml(r.equipe)}</td><td>${d.present}</td><td>${Number(r.production?.paniers || 0)}</td><td>${d.kg.toLocaleString("fr-FR")}</td>${avecActions ? `<td>${action}</td>` : ""}</tr>`;
     })
@@ -719,8 +717,10 @@ function lierBoutonsRapport(root = document) {
       event.stopPropagation();
       const report = etatInterface.rapports.find((item) => item.id === b.dataset.modifier);
       if (!rapportModifiable(report)) {
-        afficherNotification("Le délai de modification de 8 heures est dépassé.");
-        return;
+        if (!report || report.equipe !== etatInterface.utilisateur) {
+          afficherNotification("Vous ne pouvez consulter que les rapports de votre équipe.");
+          return;
+        }
       }
       creerRapport(report);
     }));
@@ -834,13 +834,13 @@ function afficherRapports(el) {
   if (etatInterface.administrateur) selectionner("#exporterRapports").onclick = () => exporterRapports(rs);
 }
 function afficherHistorique(el) {
-  el.innerHTML = `<section class="panneau"><h2>Historique et rapports enregistrés</h2><div class="actions"><label>Date <input type="date" id="filtreDate"></label><label>Quart <select id="filtreQuart"><option value="">Tous</option>${reglesMetier.QUARTS.map((x) => `<option>${x}</option>`).join("")}</select></label><label>Équipe <select id="filtreEquipe"><option value="">Toutes</option>${Object.keys(
+  el.innerHTML = `<section class="panneau ${etatInterface.administrateur ? "" : "historique-chef-quart"}"><h2>Historique et rapports enregistrés</h2><div class="actions"><label>Date <input type="date" id="filtreDate"></label><label>Quart <select id="filtreQuart"><option value="">Tous</option>${reglesMetier.QUARTS.map((x) => `<option>${x}</option>`).join("")}</select></label><label>Équipe <select id="filtreEquipe"><option value="">Toutes</option>${Object.keys(
     reglesMetier.EQUIPES,
   )
     .map((x) => `<option value="${x}">${x}</option>`)
     .join(
-      "",
-    )}</select></label><button id="effacerFiltres" class="secondaire">Effacer les filtres</button>${etatInterface.administrateur ? '<button id="exporterHistorique">Exporter Excel</button>' : ""}</div><div id="tableauHistorique">${tableauRapports(rapportsPeriode(), !etatInterface.administrateur, !etatInterface.administrateur)}</div><h3>Arrêts du rapport sélectionné</h3><div id="arretsHistorique" class="discret">Sélectionnez un rapport.</div></section>`;
+    "",
+    )}</select></label><button id="effacerFiltres" class="secondaire">Effacer les filtres</button>${etatInterface.administrateur ? '<button id="exporterHistorique">Exporter Excel</button>' : ""}</div><div id="tableauHistorique">${tableauRapports(rapportsPeriode(), !etatInterface.administrateur, !etatInterface.administrateur)}</div></section>`;
   const apply = () => {
     let list = rapportsPeriode();
     const date = selectionner("#filtreDate").value,
@@ -860,7 +860,7 @@ function afficherHistorique(el) {
     document
       .querySelectorAll("#tableauHistorique tbody tr[data-identifiant]")
       .forEach((tr) => {
-        tr.onclick = () => afficherArrets(tr.dataset.identifiant, "arretsHistorique");
+        tr.onclick = () => {};
         tr.ondblclick = () => afficherSynthese(tr.dataset.identifiant);
       });
     lierBoutonsRapport(selectionner("#tableauHistorique"));
@@ -1023,6 +1023,10 @@ function creerRapport(rapportExistant = null) {
   );
   FormulaireRapport.afficherFormulaire(rapportExistant, async (r) => {
     try {
+      if (rapportExistant && !rapportModifiable(rapportExistant)) {
+        afficherNotification("Le délai de modification de 8 heures est dépassé. Le rapport reste consultable.");
+        return false;
+      }
       const errors = reglesMetier.validerRapport(r);
       if (errors.length) throw new Error(errors.join("\n"));
       // Le même créneau ne peut appartenir qu’à une seule équipe.
@@ -1076,10 +1080,77 @@ function ouvrirRapport(id) {
     }).join("");
   document.body.insertAdjacentHTML(
     "beforeend",
-    `<div class="fenetre-modale"><section class="panneau rapport-lecture-seule"><h2 class="titre-rapport"><span>Rapport de quart</span><button type="button" class="secondaire" onclick="this.closest('.fenetre-modale').remove()">Fermer</button></h2><p>${formaterDate(r.date)} · ${echapperTexteHtml(r.quart)} · Équipe ${echapperTexteHtml(r.equipe)} — ${echapperTexteHtml(reglesMetier.EQUIPES[r.equipe])}</p><h3>Effectif</h3>${fmt("Total", r.staff?.total)}${fmt("Présents", d.present)}${fmt("Absents", r.staff?.absent)}${fmt("Malades", r.staff?.malade)}${fmt("Permissions", r.staff?.permission)}${fmt("Congés", r.staff?.conge)}${fmt("Accidents", r.staff?.accidents)}<h3>Prélavage</h3>${fmt("Box 1", r.prelavage?.box)}${fmt("Godets", r.prelavage?.buckets)}${fmt("Tour de bennes", r.prelavage?.tourBennes)}${fmt("Total prélavé", `${reglesMetier.calculerIndicateurs(r).prelavageTotal.toLocaleString("fr-FR")} kg`)}${fmt("Box 2", r.prelavage?.secondBox)}${fmt("Godets box 2", r.prelavage?.secondBuckets)}<h3>Granulation</h3>${fmt("Box usinage", r.granulation?.box)}${fmt("Titre acide (g/l)", r.granulation?.acidTitre)}${fmt("Consommation acide (kg)", r.granulation?.acidConsumption)}${fmt("Paniers granulés", r.granulation?.baskets)}${fmt("Avance paniers", r.granulation?.basketAdvance)}${fmt("Paniers lavés", r.granulation?.basketsWashed)}<h3>Séchage et production</h3>${fmt("Paniers séchés", r.drying?.basketsDry)}${fmt("Production (colis)", r.production?.paniers)}${fmt("Tonnage (kg)", d.kg)}${fmt("Balles début / quart / traitées / fin", [r.production?.balesStart, r.production?.balesquart, r.production?.balesProcessed, r.production?.balesEnd].join(" / "))}${(r.drying?.sechoirs || []).map((x) => `<h4>Séchoir ${x.number}</h4>${fmt("Cycle / brûleurs 1–2", `${x.cycle} sec / ${x.bruleur1} / ${x.bruleur2}`)}${fmt("Compteur / gaz", `${x.counter || "—"} / ${x.gas1 || "—"} / ${x.gas2 || "—"}`)}`).join("")}<h3>Arrêts du quart</h3>${stops.length ? `<div class="conteneur-tableau"><table><thead><tr><th>Zone</th><th>Équipement</th><th>Début</th><th>Fin</th><th>Cause</th><th>Durée</th></tr></thead><tbody>${stops.map((s) => `<tr><td>${echapperTexteHtml(s.zone)}</td><td>${echapperTexteHtml(s.equipment || "—")}</td><td>${reglesMetier.formaterHeure(s.start)}</td><td>${reglesMetier.formaterHeure(s.end)}</td><td>${echapperTexteHtml(s.cause)}</td><td>${reglesMetier.formaterDuree(s.minutes)}</td></tr>`).join("")}</tbody></table></div>` : "<p>Aucun arrêt.</p>"}<h3>Groupes électrogènes</h3>${generators}<div class="actions"><button class="secondaire" onclick="this.closest('.fenetre-modale').remove()">Fermer</button></div></section></div>`,
+    `<div class="fenetre-modale"><section class="panneau rapport-lecture-seule"><h2 class="titre-rapport"><span>Rapport de quart</span><button type="button" class="fermer-rapport" aria-label="Fermer" onclick="this.closest('.fenetre-modale').remove()">×</button></h2><p>${formaterDate(r.date)} · ${echapperTexteHtml(r.quart)} · Équipe ${echapperTexteHtml(r.equipe)} — ${echapperTexteHtml(reglesMetier.EQUIPES[r.equipe])}</p><h3>Effectif</h3>${fmt("Total", r.staff?.total)}${fmt("Présents", d.present)}${fmt("Absents", r.staff?.absent)}${fmt("Malades", r.staff?.malade)}${fmt("Permissions", r.staff?.permission)}${fmt("Congés", r.staff?.conge)}${fmt("Accidents", r.staff?.accidents)}<h3>Prélavage</h3>${fmt("Box 1", r.prelavage?.box)}${fmt("Godets", r.prelavage?.buckets)}${fmt("Total prélavé", `${reglesMetier.calculerIndicateurs(r).prelavageTotal.toLocaleString("fr-FR")} kg`)}${fmt("Box 2", r.prelavage?.secondBox)}${fmt("Godets box 2", r.prelavage?.secondBuckets)}<h3>Granulation</h3>${fmt("Box usinage", r.granulation?.box)}${fmt("Titre acide (g/l)", r.granulation?.acidTitre)}${fmt("Consommation acide (kg)", r.granulation?.acidConsumption)}${fmt("Paniers granulés", r.granulation?.baskets)}${fmt("Avance paniers", r.granulation?.basketAdvance)}${fmt("Paniers lavés", r.granulation?.basketsWashed)}<h3>Séchage et production</h3>${fmt("Paniers séchés", r.drying?.basketsDry)}${fmt("Production (colis)", r.production?.paniers)}${fmt("Tonnage (kg)", d.kg)}${fmt("Balles début / quart / traitées / fin", [r.production?.balesStart, r.production?.balesquart, r.production?.balesProcessed, r.production?.balesEnd].join(" / "))}${(r.drying?.sechoirs || []).map((x) => `<h4>Séchoir ${x.number}</h4>${fmt("Cycle / brûleurs 1–2", `${x.cycle} sec / ${x.bruleur1} / ${x.bruleur2}`)}${fmt("Compteur / gaz", `${x.counter || "—"} / ${x.gas1 || "—"} / ${x.gas2 || "—"}`)}`).join("")}<h3>Arrêts du quart</h3>${stops.length ? `<div class="conteneur-tableau"><table><thead><tr><th>Zone</th><th>Équipement</th><th>Début</th><th>Fin</th><th>Cause</th><th>Durée</th></tr></thead><tbody>${stops.map((s) => `<tr><td>${echapperTexteHtml(s.zone)}</td><td>${echapperTexteHtml(s.equipment || "—")}</td><td>${reglesMetier.formaterHeure(s.start)}</td><td>${reglesMetier.formaterHeure(s.end)}</td><td>${echapperTexteHtml(s.cause)}</td><td>${reglesMetier.formaterDuree(s.minutes)}</td></tr>`).join("")}</tbody></table></div>` : "<p>Aucun arrêt.</p>"}<h3>Groupes électrogènes</h3>${generators}<div class="actions"><button class="secondaire" onclick="this.closest('.fenetre-modale').remove()">Fermer</button></div></section></div>`,
   );
 }
-// afficherSynthese : affiche les lignes calculées par le modèle métier dans le tableau de quart.
+function construireBlocsSynthese(r) {
+  const d = reglesMetier.calculerIndicateurs(r);
+  const clock = (minutes) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+  const row = (label, value, cls = "") => ({ label, value: value == null || value === "" ? "-" : value, cls });
+  const champ = (value) => value == null || value === "" || Number(value) === 0 ? "-" : value;
+  const stopsZone = (zone) => (r.stops || []).filter((s) => s.zone === zone);
+  const stopRows = (stops) => (stops.length ? stops.map((s) => ({ label: "", value: `${s.impact === "equipment" ? "Panne équipement" : "Arrêt de zone"} · ${s.equipment || s.zone || ""} · ${reglesMetier.formaterHeure(s.start) || "-"}–${reglesMetier.formaterHeure(s.end) || "-"} · ${s.cause || "-"} · ${reglesMetier.formaterDuree(reglesMetier.dureeArret(s, r.quart))}`, cls: "detail-arret", colspan: 2 })) : [{ label: "", value: "Rien à Signaler", cls: "rien-signaler", colspan: 2 }]);
+  const zoneRows = (label, zone) => {
+    const stops = stopsZone(zone), down = stops.filter((s) => s.impact !== "equipment").reduce((n, s) => n + reglesMetier.dureeArret(s, r.quart), 0);
+    return [row(`Tps d'arrêt ${label} (h:mm)`, clock(down), "cellule-arret"), row(`Tps de fonctionnement ${label} (h:mm)`, clock(Math.max(480 - down, 0)), "cellule-marche"), ...stopRows(stops)].map((item) => ({ ...item, group: zone }));
+  };
+  const left = [
+    row("Nbre de Paniers", champ(r.drying?.basketsDry), "cellule-quantite"),
+    row("Nbre de Colis", champ(r.production?.paniers), "cellule-quantite"),
+    row("Qté production du quart (kg)", champ(d.kg).toLocaleString?.("fr-FR") || champ(d.kg), "cellule-quantite"),
+    row("Poids moyen Paniers (kg)", d.averageBasket?.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), "cellule-moyenne"),
+    row("Poids moyen Pains (kg)", d.averageBasketDiv28?.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), "cellule-moyenne"),
+    ...zoneRows("Ligne n°1", "Ligne 1"), ...zoneRows("Ligne n°2", "Ligne 2"),
+    row("Avances Paniers", r.granulation?.basketAdvance, "cellule-jaune"), row("Conso acide", r.granulation?.acidConsumption, "cellule-jaune"),
+  ];
+  const center = [];
+  for (const dryer of d.sechoirs) {
+    const stops = (r.drying?.sechoirs || []).find((s) => Number(s.number) === Number(dryer.number))?.stops || [];
+    center.push(...[
+      row(`Cycle du séchoir n°${dryer.number} (sec) / B1 / B2`, `${champ(dryer.cycle)} / ${champ(dryer.bruleur1)} / ${champ(dryer.bruleur2)}`, "cellule-verde"),
+      row(`Tps d'arrêt séchoir n°${dryer.number} (h:mm)`, clock(dryer.stopMinutes), "cellule-arret"),
+      row(`Tps de fonctionnement séchoir n°${dryer.number} (h:mm)`, clock(dryer.runMinutes), "cellule-marche"),
+      row("Compteur séchoir / Gaz E1 / Gaz E2", `${champ(dryer.counter)} / ${champ(dryer.gas1)} / ${champ(dryer.gas2)}`, "cellule-verde"),
+      ...stopRows(stops),
+    ].map((item) => ({ ...item, group: `Séchoir ${dryer.number}` })));
+  }
+  center.push(row("Paniers lavés", r.granulation?.basketsWashed, "cellule-verde"));
+  const prelavage = stopsZone("Prélavage"), prelavageDown = prelavage.reduce((n, s) => n + reglesMetier.dureeArret(s, r.quart), 0);
+  const right = [row("Box prélavé", champ(r.prelavage?.box), "cellule-verde"), row("Nombre de Godets", champ(r.prelavage?.buckets), "cellule-verde"), row("Tps d'arrêt Prélavage (h:mm)", clock(prelavageDown), "cellule-arret"), row("Tps de fonctionnement Prélavage (h:mm)", clock(Math.max(480-prelavageDown,0)), "cellule-marche"), ...stopRows(prelavage)];
+  for (const [name, periods] of Object.entries(r.generators || {})) {
+    const minutes = (periods || []).reduce((n, x) => n + reglesMetier.dureeArret(x, r.quart), 0);
+    right.push(row(`Tps de fonctionnement ${name} (h:mm)`, clock(minutes), "cellule-marche"));
+  }
+  right.push(row("Effectif total", champ(r.staff?.total), "cellule-verde"), row("Présents", champ(d.present), "cellule-verde"), row("Absent(s)", champ(r.staff?.absent), "cellule-verde"), row("Malade(s)", champ(r.staff?.malade), "cellule-verde"), row("Permissions(s)", champ(r.staff?.permission), "cellule-verde"), row("Congé(s)", champ(r.staff?.conge), "cellule-verde"), row("Balles détectées durant la quart", champ(r.production?.balesquart), "cellule-verde"), row("Balles détectées traitées", champ(r.production?.balesProcessed), "cellule-verde"));
+  for (const zone of ["Conditionnement", "Autre"]) right.push(...zoneRows(zone, zone));
+  const at = (items, index, item) => { items[index] = item; };
+  const place = (items, start, entries, end) => {
+    let index = start;
+    for (const entry of entries) {
+      if (index > end) break;
+      items[index++] = entry;
+    }
+  };
+  const l = Array(22), c = Array(22), rt = Array(22);
+  place(l, 0, left.slice(0, 5), 4);
+  place(l, 5, left.filter((x) => x.group === "Ligne 1").slice(0, 7), 11);
+  place(l, 12, left.filter((x) => x.group === "Ligne 2").slice(0, 7), 19);
+  at(l, 20, left.find((x) => x.label === "Avances Paniers"));
+  at(l, 21, left.find((x) => x.label === "Conso acide"));
+  for (let dryerIndex = 0; dryerIndex < 3; dryerIndex++) {
+    const dryerRows = center.filter((x) => x.group === `Séchoir ${dryerIndex + 1}`);
+    place(c, dryerIndex * 7, dryerRows.slice(0, 7), dryerIndex * 7 + 6);
+  }
+  at(c, 21, center.find((x) => x.label === "Paniers lavés"));
+  place(rt, 0, right.slice(0, 4), 3);
+  place(rt, 4, right.filter((x) => x.cls === "detail-arret" || x.cls === "rien-signaler").slice(0, 4), 7);
+  place(rt, 8, right.filter((x) => x.label.startsWith("Tps de fonctionnement GE 2500")), 8);
+  place(rt, 11, right.filter((x) => x.label.startsWith("Tps de fonctionnement GE 2000")), 11);
+  const personnel = right.filter((x) => ["Effectif total", "Présents", "Absent(s)", "Malade(s)", "Permissions(s)", "Congé(s)", "Balles détectées durant la quart", "Balles détectées traitées"].includes(x.label));
+  place(rt, 14, personnel, 21);
+    return [l, c, rt];
+}
+// afficherSynthese : affiche le tableau paysage rempli depuis le rapport enregistré.
 function afficherSynthese(id) {
   const r = etatInterface.rapports.find((x) => x.id === id);
   if (!r) return;
@@ -1088,26 +1159,14 @@ function afficherSynthese(id) {
     current.closest(".fenetre-synthese")?.remove();
     return;
   }
-  const rows = reglesMetier.lignesSynthese(r);
+  const blocks = construireBlocsSynthese(r);
   current?.closest(".fenetre-synthese")?.remove();
   document.body.insertAdjacentHTML(
     "beforeend",
     `<div class="fenetre-modale fenetre-synthese"><section class="tiroir-synthese panneau" data-rapport="${echapperTexteHtml(id)}">
       <div class="capture-synthese" id="captureSynthese">
-        <div class="titre-synthese"><h2>Synthèse de la production du quart</h2></div>
-        <p class="infos-synthese">${formaterDate(r.date)} · ${echapperTexteHtml(r.quart)} · Équipe ${echapperTexteHtml(r.equipe)} — ${echapperTexteHtml(reglesMetier.EQUIPES[r.equipe])}</p>
-        <div class="conteneur-tableau-synthese"><table class="tableau-synthese">
-          <thead><tr><th>Information</th><th>Valeur</th></tr></thead>
-          <tbody>${rows.map((row) => {
-            const value = row.value == null || row.value === ""
-              ? "—"
-              : typeof row.value === "number"
-                ? row.value.toLocaleString("fr-FR")
-                : row.value;
-            const ton = row.tone === "danger" ? "ton-alerte" : row.tone ? "ton-reussite" : "";
-            return `<tr class="${ton}"><td>${echapperTexteHtml(row.label)}</td><td class="${row.highlight ? "mise-en-evidence" : ""}">${echapperTexteHtml(value)}</td></tr>`;
-          }).join("")}</tbody>
-        </table></div>
+        <div class="titre-synthese"><h2>SYNTHÈSE DE LA PRODUCTION DU QUART</h2><b>DATE: ${formaterDate(r.date)}</b><b>QUART: ${echapperTexteHtml(r.quart)}</b><b>ÉQUIPE: ${echapperTexteHtml(r.equipe)}</b></div>
+        <div class="conteneur-tableau-synthese">${blocks.map((rows) => `<table class="tableau-synthese"><tbody>${rows.map((item) => item ? item.colspan ? `<tr><td colspan="2" class="${item.cls}">${echapperTexteHtml(item.value)}</td></tr>` : `<tr><td>${echapperTexteHtml(item.label)}</td><td class="${item.cls}">${echapperTexteHtml(item.value)}</td></tr>` : `<tr class="ligne-vide"><td colspan="2"></td></tr>`).join("")}</tbody></table>`).join("")}</div>
       </div>
       <div class="actions-synthese">
         <div class="boutons-synthese"><button id="capturerSynthese" class="secondaire">Capturer le tableau</button><button id="ouvrirCaptures" class="secondaire">Ouvrir le dossier de capture</button>
@@ -1143,9 +1202,10 @@ async function capturerTableauSynthese(report) {
   const modal = node.closest(".fenetre-synthese");
   const drawer = node.closest(".tiroir-synthese");
   const wrap = node.querySelector(".conteneur-tableau-synthese");
-  const table = node.querySelector(".tableau-synthese");
+  const tables = [...node.querySelectorAll(".tableau-synthese")];
+  const table = tables[0];
   const cells = node.querySelectorAll(".tableau-synthese th, .tableau-synthese td");
-  const savedStyles = [modal, drawer, node, wrap, table].map((element) => element.style.cssText);
+  const savedStyles = [modal, drawer, node, wrap, ...tables].map((element) => element.style.cssText);
   const savedCellStyles = [...cells].map((cell) => cell.style.cssText);
   try {
     drawer.style.height = "auto";
@@ -1157,17 +1217,7 @@ async function capturerTableauSynthese(report) {
     wrap.style.maxHeight = "none";
     wrap.style.flex = "none";
     wrap.style.overflow = "visible";
-    table.style.height = "auto";
-    // Ajuste la hauteur des lignes pour faire tenir toutes les données dans
-    // la fenêtre, y compris sur les petits écrans.
-    const rowHeight = Math.max(
-      12,
-      Math.min(32, (window.innerHeight * 0.82 - 170) / table.rows.length),
-    );
-    cells.forEach((cell) => {
-      cell.style.height = `${rowHeight}px`;
-      cell.style.fontSize = `${Math.max(9, Math.min(13, rowHeight * 0.46))}px`;
-    });
+    tables.forEach((item) => { item.style.height = "auto"; });
     // Deux frames laissent Chromium recalculer la taille réelle du tableau.
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const bounds = node.getBoundingClientRect();
@@ -1181,7 +1231,7 @@ async function capturerTableauSynthese(report) {
       name: `Synthese_${report.date}_${safeName}.png`,
     });
   } finally {
-    [modal, drawer, node, wrap, table].forEach((element, index) => {
+    [modal, drawer, node, wrap, ...tables].forEach((element, index) => {
       element.style.cssText = savedStyles[index];
     });
     [...cells].forEach((cell, index) => {

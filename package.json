@@ -30,7 +30,7 @@
       "package.json"
     ],
     "win": {
-      "signAndEditExecutable": false,
+      "signAndEditExecutable": true,
       "target": [
         "nsis",
         "zip"

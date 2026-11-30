@@ -374,6 +374,7 @@ tr:hover td {
   margin: 12px 0;
   box-shadow: none;
   background: #fbfdff;
+  border-left: 4px solid #2e6f40;
 }
 .section-formulaire h3 {
   margin: 0 0 16px;
@@ -421,7 +422,8 @@ tr:hover td {
   min-width: 0;
 }
 .duree-arret {
-  color: #214a6d;
+  color: #b42318;
+  background: #fff200;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
@@ -429,7 +431,14 @@ tr:hover td {
 }
 .resume-arrets {
   margin: 0;
+  color: #b42318;
+  font-weight: 700;
+  background: #fff6bf;
+  padding: 8px 10px;
+  border-radius: 5px;
 }
+.resume-arrets span { color: #16803c; background: #d9ead3; padding: 4px 8px; border-radius: 4px; }
+.resume-arrets [data-fonctionnement-arrets], .duree-generateur { color: #16803c; background: #d9ead3; font-weight: 700; }
 .liste-arrets {
   margin: 8px 0;
 }
@@ -1301,3 +1310,103 @@ body {
 @media (max-width: 820px) { .resume-arrets .grille-zones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .resume-arrets .grille-zones { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { #vue:has(.details-arrets) .entete-tableau { align-items: flex-start; flex-direction: column; } }
+.historique-chef-quart #tableauHistorique .conteneur-tableau { max-height: min(58dvh, 620px); overflow: auto; overscroll-behavior: contain; }
+.historique-chef-quart #tableauHistorique table { min-width: 720px; }
+.historique-chef-quart #tableauHistorique thead th { position: sticky; top: 0; z-index: 2; background: #f1f5f9; box-shadow: 0 1px 0 #cbd5e1; }
+/* Chef de quart : garder le panneau historique dans la largeur disponible,
+   même lorsqu'un rapport contient un tableau d'arrêts large. */
+.historique-chef-quart { width: 100%; min-width: 0; max-width: 100%; overflow: hidden; }
+.historique-chef-quart #arretsHistorique { width: 100%; min-width: 0; max-width: 100%; overflow: hidden; }
+.historique-chef-quart #arretsHistorique .conteneur-tableau { display: block; width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: auto; }
+.historique-chef-quart #arretsHistorique table { width: max-content; min-width: 760px; max-width: none; table-layout: auto; }
+.historique-chef-quart #arretsHistorique td { overflow-wrap: anywhere; }
+/* Tableau de synthèse conforme au modèle fourni : capture complète, texte gras et couleurs métier. */
+.titre-synthese { min-height: 42px; grid-template-columns: 2fr repeat(3, 1fr); gap: 0; background: #213b67; color: #fff; font-family: Georgia, serif; font-weight: 700; text-align: center; }
+.titre-synthese h2 { font-family: Georgia, serif; font-size: clamp(13px, 1.3vw, 20px); }
+.titre-synthese b { font-size: clamp(11px, 1vw, 17px); }
+.tableau-synthese { width: 100%; height: auto; font-family: Georgia, serif; font-weight: 700; font-size: clamp(10px, .88vw, 16px); }
+.tableau-synthese td, .tableau-synthese th { height: auto; min-height: 28px; padding: 3px 5px; border: 2px solid #111; font-weight: 700; }
+.tableau-synthese td:first-child { width: 68%; text-align: left; }
+.tableau-synthese td:last-child { width: 32%; font-size: inherit; font-weight: 700; }
+.tableau-synthese .ligne-section-synthese th { background: #d9ead3; color: #173653; text-align: left; }
+.tableau-synthese td.cellule-arret { color: #00a000; background: #fff200; text-align: center; }
+.tableau-synthese td.cellule-marche, .tableau-synthese td.cellule-verde { color: #00a040; background: #c6e0b4; text-align: center; }
+.tableau-synthese td.cellule-quantite { color: #f00; background: #c6e0b4; text-align: center; }
+.tableau-synthese td.cellule-moyenne { color: #f00; background: #fff200; text-align: center; }
+.tableau-synthese td.cellule-jaune { background: #ffe699; text-align: center; }
+/* Synthèse paysage en trois blocs alignés, sur le modèle fourni. */
+.fenetre-synthese { overflow: auto; align-items: flex-start; }
+.fenetre-synthese .tiroir-synthese { width: min(1770px, calc(100vw - 24px)); max-width: none; height: auto; max-height: none; margin: 12px auto; overflow: visible; }
+.capture-synthese { width: 100%; display: block; }
+.titre-synthese { display: grid; grid-template-columns: 2fr repeat(3, 1fr); min-height: 44px; background: #203b68; color: white; font-family: Georgia, serif; font-weight: 700; text-align: center; }
+.conteneur-tableau-synthese { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; height: auto; overflow: visible; border: 1px solid #111; }
+.tableau-synthese { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; font-family: Georgia, serif; font-size: clamp(11px, .85vw, 16px); font-weight: 700; }
+.tableau-synthese td { height: 29px; min-height: 29px; padding: 2px 5px; border: 2px solid #111; font-weight: 700; }
+.tableau-synthese td:first-child { width: 68%; text-align: left; }
+.tableau-synthese td:last-child { width: 32%; text-align: center; font-size: inherit; }
+.tableau-synthese td.cellule-arret { color: #00a000; background: #fff200; }
+.tableau-synthese td.cellule-marche, .tableau-synthese td.cellule-verde { color: #00a040; background: #c6e0b4; }
+.tableau-synthese td.cellule-quantite { color: #f00; background: #c6e0b4; }
+.tableau-synthese td.cellule-moyenne { color: #f00; background: #fff200; }
+.tableau-synthese td.cellule-jaune { background: #ffe699; }
+.tableau-synthese td.detail-arret { color: #b42318; background: #fff2cc; text-align: left; overflow-wrap: anywhere; }
+.tableau-synthese td.rien-signaler { color: #16803c; background: #e2f0d9; }
+@media (max-width: 900px) { .conteneur-tableau-synthese { min-width: 1100px; } .tiroir-synthese { overflow-x: auto !important; } }
+/* Alignement des trois panneaux sur les 22 lignes du modèle paysage fourni. */
+.fenetre-synthese .tiroir-synthese { width: min(1770px, calc(100vw - 24px)); padding: 0; border-radius: 0; }
+.titre-synthese { grid-template-columns: 2fr repeat(3, 1fr); min-height: 44px; font-size: 16px; }
+.titre-synthese h2 { font-size: 18px; }
+.conteneur-tableau-synthese { grid-template-columns: 1.18fr 1.4fr 1fr; gap: 0; }
+.tableau-synthese { font-size: clamp(13px, .9vw, 17px); }
+.tableau-synthese td { height: 29px; min-height: 29px; padding: 3px 6px; line-height: 1.15; }
+.tableau-synthese td:first-child { width: 64%; }
+.tableau-synthese td:last-child { width: 36%; }
+.tableau-synthese .ligne-vide td { height: 29px; border-left: 0; border-right: 0; background: #fff; }
+/* Formulaire : seules la couleur et la graisse du texte distinguent les durées. */
+.resume-arrets { color: inherit; background: transparent; font-weight: 700; }
+.resume-arrets > output, .resume-arrets [data-total-arrets] { color: #c00000; background: transparent; font-weight: 700; }
+.resume-arrets span, .resume-arrets [data-fonctionnement-arrets] { color: #008000; background: transparent; font-weight: 700; }
+.duree-arret, .duree-generateur { color: #214a6d; background: transparent; font-weight: 700; }
+/* Tableau de synthèse : typographie lisible et arrêts fusionnés pleine largeur. */
+.tableau-synthese { font-family: Arial, "Segoe UI", sans-serif; font-size: clamp(14px, .95vw, 17px); }
+.tableau-synthese td { font-weight: 700; }
+.tableau-synthese td.cellule-arret { color: #f00; background: #fff200; }
+.tableau-synthese td.detail-arret, .tableau-synthese td.rien-signaler { text-align: left; font-weight: 700; }
+/* Vue détaillée du rapport depuis Historique : fiche large, exploite l’espace écran. */
+.fenetre-modale:has(.rapport-lecture-seule) { padding: 12px; align-items: stretch; }
+.fenetre-modale:has(.rapport-lecture-seule) .rapport-lecture-seule { width: min(1500px, 100%); max-width: none; height: 100%; max-height: none; overflow: auto; margin: 0 auto; }
+.rapport-lecture-seule .conteneur-tableau { max-width: 100%; overflow: auto; }
+@media (max-width: 700px) { .fenetre-modale:has(.rapport-lecture-seule) { padding: 6px; } .fenetre-modale:has(.rapport-lecture-seule) .rapport-lecture-seule { width: 100%; } }
+/* Fiche historique : 30 % moins large, barre de titre et croix toujours visibles. */
+.fenetre-modale:has(.rapport-lecture-seule) { padding: 12px; align-items: flex-start; overflow: auto; }
+.fenetre-modale:has(.rapport-lecture-seule) .rapport-lecture-seule { width: min(1050px, 70vw); max-width: none; height: auto; max-height: none; overflow: visible; margin: 0 auto; padding-top: 0; }
+.rapport-lecture-seule .titre-rapport { position: sticky; top: 0; z-index: 20; margin: 0 -18px 12px; padding: 14px 18px; background: #fff; border-bottom: 1px solid #d7e4f1; }
+.fermer-rapport { position: sticky; top: 4px; z-index: 21; flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #c62828; color: #fff; font-size: 28px; line-height: 1; }
+.fermer-rapport:hover { background: #a71919; }
+/* Formulaire recentré après retrait du panneau « Rapport à copier ». */
+.fenetre-rapport .editeur-rapport { width: min(1100px, calc(100vw - 32px)) !important; margin: auto; }
+.fenetre-rapport .disposition-rapport { display: block; width: 100%; }
+.fenetre-rapport .saisie-rapport { width: 100%; max-width: 100%; margin: 0 auto; border: 0; }
+.fenetre-rapport .sections-rapport { width: 100%; max-width: 100%; }
+.fenetre-rapport .section-rapport > .section-formulaire { width: min(100%, 980px); margin-left: auto; margin-right: auto; }
+@media (max-width: 700px) { .fenetre-modale:has(.rapport-lecture-seule) .rapport-lecture-seule { width: 94vw; } .fenetre-rapport .editeur-rapport { width: calc(100vw - 16px) !important; } }
+/* Les vues rapport/synthèse défilent en interne ; la page derrière reste immobile. */
+.fenetre-modale:has(.rapport-lecture-seule), .fenetre-synthese { position: fixed; inset: 0; overflow: hidden; align-items: center; justify-content: center; }
+.fenetre-modale:has(.rapport-lecture-seule) .rapport-lecture-seule { width: min(1050px, 70vw); height: 100%; max-height: 100%; margin: 0 auto; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.rapport-lecture-seule .titre-rapport { position: sticky; top: 0; z-index: 22; background: #fff; margin: 0 -18px; padding: 10px 18px; }
+.rapport-lecture-seule .titre-rapport + p { position: sticky; top: 52px; z-index: 21; margin: 0 -18px 14px; padding: 8px 18px; background: #f1f5f9; }
+.tiroir-synthese { position: relative; width: min(1770px, calc(100vw - 24px)); height: 100%; max-height: 100%; overflow-y: auto; overflow-x: auto; overscroll-behavior: contain; }
+.tiroir-synthese .titre-synthese { position: sticky; top: 0; z-index: 22; }
+.fermer-synthese-croix { position: sticky; top: 8px; float: right; margin: 8px 8px -48px 0; z-index: 30; width: 40px; height: 40px; padding: 0; border-radius: 50%; color: #fff; background: #c62828; font-size: 0; }
+.fermer-synthese-croix::after { content: "×"; font-size: 30px; line-height: 1; }
+.fermer-synthese { position: fixed; top: 16px; right: max(16px, calc((100vw - 1770px) / 2 + 16px)); z-index: 50; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #c62828 !important; color: #fff !important; font-size: 0; }
+.fermer-synthese::after { content: "×"; font-size: 30px; line-height: 1; }
+/* Croix de fermeture toujours accessible dans le formulaire plein écran. */
+.fenetre-rapport .editeur-rapport { position: relative; padding-top: 48px; }
+.croix-formulaire-rapport { position: sticky; top: 0; align-self: flex-end; z-index: 30; display: grid; place-items: center; width: 40px; height: 40px; margin: -42px 0 2px auto; padding: 0; border-radius: 50%; background: #c62828; color: #fff; font-size: 30px; line-height: 1; }
+.croix-formulaire-rapport:hover { background: #a71919; }
+/* Dialogues de confirmation compacts, centrés et ajustés à leur texte. */
+.fenetre-confirmation-session { padding: 16px; }
+.fenetre-confirmation-session > .panneau { width: fit-content; min-width: min(320px, 92vw); max-width: min(520px, 92vw); max-height: 80vh; margin: auto; padding: 20px 24px; }
+.fenetre-confirmation-session > .panneau p { max-width: 58ch; }
+.fenetre-confirmation-session .actions { justify-content: center; flex-wrap: wrap; }

@@ -34,7 +34,7 @@ function creerRapportVide() {
       conge: 0,
       accidents: 0,
     },
-    prelavage: { box: "", buckets: 0, secondBox: "", secondBuckets: 0, tourBennes: 0 },
+    prelavage: { box: "", buckets: 0, secondBox: "", secondBuckets: 0 },
     granulation: {
       box: "",
       acidTitre: 1,
@@ -250,61 +250,67 @@ function lignesSynthese(r) {
       maximumFractionDigits: 1,
     });
 
-  return [
-    { label: "Nbre de Paniers", value: Number(r.drying?.basketsDry || 0) },
-    { label: "Nbre de Colis", value: Number(r.production?.paniers || 0) },
-    { label: "Tour de bennes (prélavage)", value: Number(r.prelavage?.tourBennes || 0) },
-    ...sechoirs.map((sechoir) => ({
-      label: `Cycle du séchoir n°${sechoir.number} (secondes)`,
-      value: sechoir.cycle || 0,
-    })),
-    { label: "Production du quart (kg)", value: decimal2(d.kg), highlight: true },
-    {
-      label: "Poids moyen Paniers (kg)",
-      value: decimal2(d.averageBasket),
-      highlight: true,
-    },
-    {
-      label: "Poids moyen Pains (kg)",
-      value: decimal2(d.averageBasketDiv28),
-      highlight: true,
-    },
-    ...sechoirs.map((sechoir) => ({
-      label: `Tps d'arrêt séchoir n°${sechoir.number} (h:mn:s)`,
-      value: asClock(sechoir.stopMinutes),
-      tone: sechoir.stopMinutes > 0 ? "danger" : "success",
-    })),
-    {
-      label: "Tps d'arrêt Granulation Ligne n°1 (h:mn:s)",
-      value: asClock(d.stopTotals["Ligne 1"] || 0),
-      tone: d.stopTotals["Ligne 1"] > 0 ? "danger" : "success",
-    },
-    {
-      label: "Tps d'arrêt Granulation Ligne n°2 (h:mn:s)",
-      value: asClock(d.stopTotals["Ligne 2"] || 0),
-      tone: d.stopTotals["Ligne 2"] > 0 ? "danger" : "success",
-    },
-    ...Object.entries(d.equipmentStopTotals).map(([name, minutes]) => ({
-      label: `Panne ${name} (zone en marche)`,
-      value: asClock(minutes),
-      tone: minutes > 0 ? "danger" : "success",
-    })),
-    { label: "Avances Paniers", value: r.granulation?.basketAdvance || "" },
-    {
-      label: "Balles détectées durant le quart",
-      value: r.production?.balesquart || 0,
-    },
-    {
-      label: "Balles détectées traitées",
-      value: r.production?.balesProcessed || 0,
-    },
-    { label: "Paniers lavés", value: r.granulation?.basketsWashed || "" },
-    {
-      label: "Consommation Acide (Kg)",
-      value: decimal1(r.granulation?.acidConsumption),
-    },
-    { label: "Effectif présent", value: d.present, tone: "success" },
+  const rows = [];
+  const section = (label) => rows.push({ kind: "section", label });
+  const value = (label, v, cls = "") => rows.push({ label, value: v, valueClass: cls });
+  const allStops = [
+    ...(r.stops || []),
+    ...(r.drying?.sechoirs || []).flatMap((dryer) =>
+      (dryer.stops || []).map((stop) => ({ ...stop, zone: "Séchage", equipment: stop.equipment || `Séchoir ${dryer.number}` }))),
   ];
+  const stopLine = (stop) => `${stop.equipment ? `${stop.equipment} · ` : ""}${stop.start || "—"}–${stop.end || "—"} · ${stop.cause || "Cause non précisée"} · ${formaterDuree(dureeArret(stop, r.quart))}`;
+  const zoneSection = (label, zone, runMinutes = null, stops = null) => {
+    section(label);
+    const zoneStops = stops || allStops.filter((stop) => stop.zone === zone && !estPanneEquipementSeule(stop));
+    const stopped = zoneStops.reduce((sum, stop) => sum + dureeArret(stop, r.quart), 0);
+    rows.push({ label: `Tps d'arrêt ${label} (h:mm)`, value: asClock(stopped), valueClass: "cellule-arret" });
+    if (runMinutes !== null) rows.push({ label: `Tps de fonctionnement ${label} (h:mm)`, value: asClock(runMinutes), valueClass: "cellule-marche" });
+    if (zoneStops.length) zoneStops.forEach((stop) => value("Arrêt enregistré", stopLine(stop)));
+    else value("Arrêts", "Rien à Signaler");
+  };
+
+  section("Production du quart");
+  value("Nbre de Paniers", Number(r.drying?.basketsDry || 0), "cellule-quantite");
+  value("Nbre de Colis", Number(r.production?.paniers || 0), "cellule-quantite");
+  value("Qté production du quart (kg)", d.kg.toLocaleString("fr-FR"), "cellule-quantite");
+  value("Poids moyen Paniers (kg)", decimal2(d.averageBasket), "cellule-moyenne");
+  value("Poids moyen Pains (kg)", decimal2(d.averageBasketDiv28), "cellule-moyenne");
+
+  zoneSection("Ligne n°1", "Ligne 1", Math.max(MINUTES_PAR_QUART - (d.stopTotals["Ligne 1"] || 0), 0));
+  zoneSection("Ligne n°2", "Ligne 2", Math.max(MINUTES_PAR_QUART - (d.stopTotals["Ligne 2"] || 0), 0));
+  sechoirs.forEach((dryer) => {
+    const dryerStops = (r.drying?.sechoirs || []).find((x) => Number(x.number) === Number(dryer.number))?.stops || [];
+    section(`Séchoir n°${dryer.number}`);
+    value(`Cycle séchoir n°${dryer.number} (sec) / B1 / B2`, `${dryer.cycle || 0} / ${dryer.bruleur1 || 0} / ${dryer.bruleur2 || 0}`, "cellule-verde");
+    rows.push({ label: `Tps d'arrêt séchoir n°${dryer.number} (h:mm)`, value: asClock(dryer.stopMinutes), valueClass: "cellule-arret" });
+    rows.push({ label: `Tps de fonctionnement séchoir n°${dryer.number} (h:mm)`, value: asClock(dryer.runMinutes), valueClass: "cellule-marche" });
+    value("Compteur séchoir / Gaz E1 / Gaz E2", `${dryer.counter || "—"} / ${dryer.gas1 || "—"} / ${dryer.gas2 || "—"}`, "cellule-verde");
+    if (dryerStops.length) dryerStops.forEach((stop) => value("Arrêt enregistré", stopLine({ ...stop, equipment: stop.equipment || `Séchoir ${dryer.number}` })));
+    else value("Arrêts", "Rien à Signaler");
+  });
+  zoneSection("Prélavage", "Prélavage", Math.max(MINUTES_PAR_QUART - (d.stopTotals.Prélavage || 0), 0));
+  zoneSection("Conditionnement", "Conditionnement", Math.max(MINUTES_PAR_QUART - (d.stopTotals.Conditionnement || 0), 0));
+  zoneSection("Autres arrêts", "Autre", Math.max(MINUTES_PAR_QUART - (d.stopTotals.Autre || 0), 0));
+
+  section("Générateurs et effectif");
+  for (const name of ["GE 2500 KVA", "GE 2000 KVA"]) {
+    const total = d.generatorRunTotals[name] || 0;
+    value(`Tps de fonctionnement ${name} (h:mm)`, asClock(total), "cellule-marche");
+  }
+  value("Box prélavé", r.prelavage?.box || "—", "cellule-verde");
+  value("Nombre de Godets", Number(r.prelavage?.buckets || 0), "cellule-verde");
+  value("Effectif total", Number(r.staff?.total || 0), "cellule-verde");
+  value("Présents", d.present, "cellule-verde");
+  value("Absent(s)", Number(r.staff?.absent || 0), "cellule-verde");
+  value("Malade(s)", Number(r.staff?.malade || 0), "cellule-verde");
+  value("Permissions(s)", Number(r.staff?.permission || 0), "cellule-verde");
+  value("Congé(s)", Number(r.staff?.conge || 0), "cellule-verde");
+  value("Balles détectées durant le quart", Number(r.production?.balesquart || 0), "cellule-verde");
+  value("Balles détectées traitées", Number(r.production?.balesProcessed || 0), "cellule-verde");
+  value("Avances Paniers", r.granulation?.basketAdvance || "—", "cellule-jaune");
+  value("Conso acide", decimal1(r.granulation?.acidConsumption), "cellule-jaune");
+  value("Paniers lavés", r.granulation?.basketsWashed || "—", "cellule-verde");
+  return rows;
 }
 function texteRapport(r) {
   const d = calculerIndicateurs(r);
@@ -322,7 +328,6 @@ function texteRapport(r) {
     `Box en cours d'usinage : ${display(r.granulation?.box)}`,
     `Paniers granulés : ${r.granulation?.baskets || 0} | Titre d'acide : ${r.granulation?.acidTitre ?? 0} g/l | Conso acide : ${r.granulation?.acidConsumption || 0} kg`,
     `Box prélavé : (${display(r.prelavage?.box)}) | ${r.prelavage?.buckets || 0} godets | total prélavé ${((Number(r.prelavage?.buckets) || 0) * KG_PAR_GODET).toLocaleString("fr-FR")} kg`,
-    `Tour de bennes : ${r.prelavage?.tourBennes || 0}`,
   ];
   if (Number(r.prelavage?.secondBuckets) > 0 || String(r.prelavage?.secondBox || "").trim())
     lines.push(`Deuxième box prélavé : (${display(r.prelavage?.secondBox)}) | ${r.prelavage?.secondBuckets || 0} godets | total prélavé ${((Number(r.prelavage?.secondBuckets) || 0) * KG_PAR_GODET).toLocaleString("fr-FR")} kg`);

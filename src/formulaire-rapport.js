@@ -94,7 +94,6 @@
   function afficherFormulaire(rapportExistant, enregistrer) {
     const rapport = rapportExistant ? structuredClone(rapportExistant) : reglesMetier.creerRapportVide();
     rapport.prelavage ||= { box: "", buckets: 0, secondBox: "", secondBuckets: 0 };
-    rapport.prelavage.tourBennes ||= 0;
     rapport.stops ||= [];
     if (!rapportExistant && window.utilisateurActif && window.utilisateurActif !== "Administrateur") {
       rapport.equipe = window.utilisateurActif;
@@ -132,7 +131,6 @@
           <div class="grille-formulaire">
             ${creerChamp("Box prélavé", "prelavage.box", rapport.prelavage.box)}
             ${creerChampNombre("Nombre de godets", "prelavage.buckets", rapport.prelavage.buckets)}
-            ${creerChampNombre("Tour de bennes", "prelavage.tourBennes", rapport.prelavage.tourBennes || 0)}
           </div>
           <div class="champs-deuxieme-box ${hasSecondBox ? "" : "masque"}">
             <div class="grille-formulaire">
@@ -210,6 +208,7 @@
     document.body.insertAdjacentHTML(
       "beforeend",
       `<div class="fenetre-modale fenetre-rapport"><section class="panneau editeur-rapport">
+        <button type="button" class="croix-formulaire-rapport" aria-label="Fermer le formulaire" title="Fermer" onclick="this.closest('.fenetre-rapport').remove()">×</button>
         <h2>${rapportExistant ? "Modifier le rapport de quart" : "Nouveau rapport de quart"}</h2>
         <form class="formulaire-rapport">
           <div class="contexte-formulaire grille-formulaire">
@@ -223,12 +222,6 @@
                 ${panels.map((panel) => `<section class="section-rapport" data-section-rapport="${panel.id}">${panel.content}</section>`).join("")}
               </div>
             </div>
-            <aside class="panneau-rapport-copier">
-              <h3>Rapport à copier</h3>
-              <textarea id="texteRapportCopier" readonly spellcheck="false">${echapperTexteHtml(reglesMetier.texteRapport(rapport))}</textarea>
-              <button type="button" id="copierRapport">Copier rapport</button>
-              <p id="etatCopieRapport" class="discret" aria-live="polite"></p>
-            </aside>
           </div>
           <div class="actions actions-rapport">
             <button type="button" id="enregistrerRapport">${rapportExistant ? "Enregistrer les modifications" : "Enregistrer le rapport"}</button>
@@ -410,7 +403,6 @@
       modal.querySelector("[data-kg]").textContent = `${derived.kg.toLocaleString("fr-FR")} kg`;
       modal.querySelector("[data-poids-moyen-panier]").textContent = `${derived.averageBasket?.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || "—"} kg`;
       modal.querySelector("[data-poids-moyen-pain]").textContent = `${derived.averageBasketDiv28?.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || "—"} kg`;
-      modal.querySelector("#texteRapportCopier").value = reglesMetier.texteRapport(current);
     }
 
     form.addEventListener("keydown", (event) => {
@@ -434,23 +426,6 @@
     });
     form.addEventListener("change", actualiserApercu);
     actualiserApercu();
-    modal.querySelector("#copierRapport").onclick = async () => {
-      const text = modal.querySelector("#texteRapportCopier").value;
-      const status = modal.querySelector("#etatCopieRapport");
-      try {
-        await navigator.clipboard.writeText(text);
-        status.textContent = "Rapport copié dans le presse-papiers.";
-      } catch {
-        const preview = modal.querySelector("#texteRapportCopier");
-        preview.focus();
-        preview.select();
-        const copied = document.execCommand("copy");
-        status.textContent = copied
-          ? "Rapport copié dans le presse-papiers."
-          : "Copie impossible. Sélectionnez le texte pour le copier.";
-      }
-    };
-
     // La validation métier s’exécute avant l’appel de sauvegarde principal.
     const sauvegarder = async () => {
       const result = recueillirDonneesFormulaire(form, rapport);
